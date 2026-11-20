@@ -44,6 +44,29 @@ type RRule struct {
 	BySetPos int      // e.g. 1 for "first"
 }
 
+// Describe returns a human-readable recurrence, e.g. "every 2 weeks on SU, WE".
+func (r *RRule) Describe() string {
+	if r == nil {
+		return "one-time"
+	}
+	units := map[string]string{"DAILY": "day", "WEEKLY": "week", "MONTHLY": "month", "YEARLY": "year"}
+	unit, ok := units[r.Freq]
+	if !ok {
+		unit = strings.ToLower(r.Freq)
+	}
+	s := "every " + unit
+	if r.Interval > 1 {
+		s = fmt.Sprintf("every %d %ss", r.Interval, unit)
+	}
+	if len(r.ByDay) > 0 {
+		s += " on " + strings.Join(r.ByDay, ", ")
+	}
+	if r.BySetPos != 0 {
+		s += fmt.Sprintf(" (setpos %d)", r.BySetPos)
+	}
+	return s
+}
+
 // Reminder represents a single parsed VTODO from an ICS file.
 type Reminder struct {
 	UID     string

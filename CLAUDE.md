@@ -25,6 +25,7 @@ go test -run TestName ./
 ## Architecture
 
 - `main.go` — entry point; accepts a folder path as the first argument
+- `markdown.go` — writes `schedule.md` (busiest days table + chronological day-by-day reminder list); path overridable with `-o`
 - `reminders/` — sample ICS files exported from Apple Reminders (not source code)
 
 The planned pipeline (per README):

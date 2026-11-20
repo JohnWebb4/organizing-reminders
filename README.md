@@ -11,7 +11,8 @@ I use recurring reminders a lot. Sometimes a lot of events occur on the same day
 3. Map event occurences over the next year
 4. Sort days by number of occurences
 5. Print list of days by most occurences. List events of day. List recurrence interval
-6. Manually organize as you see fit
+6. Write `schedule.md` listing every day's reminders in chronological order (override the path with `-o`)
+7. Manually organize as you see fit
 
 ## Setup
 

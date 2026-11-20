@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,11 +12,13 @@ import (
 const DAYS_LIMIT = 20
 
 func main() {
-	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: organizing-reminders <folder>")
+	outPath := flag.String("o", "schedule.md", "path of the markdown schedule to write")
+	flag.Parse()
+	if flag.NArg() < 1 {
+		fmt.Fprintln(os.Stderr, "usage: organizing-reminders [-o schedule.md] <folder>")
 		os.Exit(1)
 	}
-	folder := os.Args[1]
+	folder := flag.Arg(0)
 
 	matches, err := filepath.Glob(filepath.Join(folder, "*.ics"))
 	if err != nil {
@@ -48,6 +51,12 @@ func main() {
 			key := occ.Format(time.DateOnly)
 			dayMap[key] = append(dayMap[key], rem)
 		}
+	}
+
+	if err := writeScheduleMarkdown(*outPath, dayMap, windowStart, windowEnd); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: could not write %s: %v\n", *outPath, err)
+	} else {
+		fmt.Printf("Wrote %s\n\n", *outPath)
 	}
 
 	// Sort days by descending occurrence count.
