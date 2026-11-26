@@ -13,7 +13,13 @@ const DAYS_LIMIT = 20
 
 func main() {
 	outPath := flag.String("o", "schedule.md", "path of the markdown schedule to write")
+	weekendWeight := flag.Float64("weekend-weight", 2, "how many times more work a Saturday/Sunday can absorb than a weekday (1 = treat all days equally)")
+	suggest := flag.Bool("suggest", false, "also run the A* search that suggests changes to the reminders' recurrence")
 	flag.Parse()
+	if *weekendWeight <= 0 {
+		fmt.Fprintln(os.Stderr, "-weekend-weight must be greater than 0")
+		os.Exit(1)
+	}
 	if flag.NArg() < 1 {
 		fmt.Fprintln(os.Stderr, "usage: organizing-reminders [-o schedule.md] <folder>")
 		os.Exit(1)
@@ -53,11 +59,23 @@ func main() {
 		}
 	}
 
-	if err := writeScheduleMarkdown(*outPath, dayMap, windowStart, windowEnd); err != nil {
+	// Level the load: each occurrence may slip forward, but never past the day before its next occurrence.
+	tasks := BuildTasks(reminders, windowStart, windowEnd)
+	leveled := Schedule(tasks, windowStart, windowEnd, *weekendWeight)
+	before := calcLoadStats(DueAssignments(tasks), windowStart, windowEnd, *weekendWeight)
+	after := calcLoadStats(leveled, windowStart, windowEnd, *weekendWeight)
+
+	if err := writeScheduleMarkdown(*outPath, leveled, windowStart, windowEnd); err != nil {
 		fmt.Fprintf(os.Stderr, "warning: could not write %s: %v\n", *outPath, err)
 	} else {
 		fmt.Printf("Wrote %s\n\n", *outPath)
 	}
+
+	fmt.Printf("Daily load, all %d days (weekend weight %.1f; load = reminders / weight):\n", after.Days, *weekendWeight)
+	fmt.Printf("  %-9s mean %.2f  stddev %.2f  busiest day %d  days above +1 stddev %d  within 1 stddev %d (%.1f%%)\n",
+		"on due:", before.Mean, before.StdDev, before.MaxCount, before.Above1StdDev, before.Within1StdDev, 100*float64(before.Within1StdDev)/float64(before.Days))
+	fmt.Printf("  %-9s mean %.2f  stddev %.2f  busiest day %d  days above +1 stddev %d  within 1 stddev %d (%.1f%%)\n\n",
+		"leveled:", after.Mean, after.StdDev, after.MaxCount, after.Above1StdDev, after.Within1StdDev, 100*float64(after.Within1StdDev)/float64(after.Days))
 
 	// Sort days by descending occurrence count.
 	type dayStat struct {
@@ -105,6 +123,10 @@ func main() {
 	fmt.Printf("  Within 3 StdDev (%.2f–%.2f): %d days (%.1f%%)\n",
 		ds.Mean-3*ds.StdDev, ds.Mean+3*ds.StdDev,
 		ds.Within3StdDev, 100*float64(ds.Within3StdDev)/float64(ds.Total))
+
+	if !*suggest {
+		return
+	}
 
 	// A* optimization: find shifts that minimize days above mean+stddev.
 	fmt.Printf("\nRunning A* optimization...\n")

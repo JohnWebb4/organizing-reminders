@@ -29,13 +29,15 @@ func TestRRuleDescribe(t *testing.T) {
 func TestWriteScheduleMarkdown(t *testing.T) {
 	a := &Reminder{Summary: "Water plants", RRule: &RRule{Freq: "WEEKLY", Interval: 1}}
 	b := &Reminder{Summary: "Pay rent"}
-	dayMap := map[string][]*Reminder{
-		"2026-12-02": {a},
-		"2026-12-01": {a, b},
+	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	day2 := start.AddDate(0, 0, 1)
+	assignments := []Assignment{
+		{Task: Task{Reminder: a, Due: day2, Deadline: day2}, Day: day2},
+		{Task: Task{Reminder: a, Due: start, Deadline: day2}, Day: start},
+		{Task: Task{Reminder: b, Due: start.AddDate(0, 0, -1), Deadline: start}, Day: start},
 	}
 	path := filepath.Join(t.TempDir(), "schedule.md")
-	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	if err := writeScheduleMarkdown(path, dayMap, start, start.AddDate(1, 0, 0)); err != nil {
+	if err := writeScheduleMarkdown(path, assignments, start, start.AddDate(1, 0, 0)); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(path)
@@ -46,7 +48,7 @@ func TestWriteScheduleMarkdown(t *testing.T) {
 
 	for _, want := range []string{
 		"### 2026-12-01 (Tue) — 2 reminders",
-		"- Pay rent — one-time",
+		"- Pay rent — one-time (due Mon 2026-11-30)",
 		"- Water plants — every week",
 	} {
 		if !strings.Contains(got, want) {
